@@ -1,0 +1,31 @@
+services:
+  honbako:
+    image: ghcr.io/ttukttakttukttak/honbako:latest
+    # 소스에서 직접 빌드하려면 위 image 줄을 주석 처리하고 아래 build를 활성화하세요
+    # build: .
+    container_name: honbako
+    restart: unless-stopped
+    ports:
+      - "8530:8000"
+    environment:
+      - TZ=Asia/Seoul
+      - GOMEMLIMIT=128MiB
+      - GOGC=50
+    volumes:
+      - ./data:/app/data
+      - ./staging:/mnt/staging
+      - ./library:/mnt/library
+      # 선택: 기존 인덱스 데이터(hitomi_data) 및 LANraragi 썸네일 재사용 시 주석 해제
+      # - ./hitomi_data:/mnt/hitomi_data:ro
+      # - ./lrr_thumb:/mnt/lrr_thumb:ro
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s

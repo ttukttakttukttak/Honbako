@@ -1,0 +1,749 @@
+<!doctype html>
+<html lang="ko" data-theme="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=5, viewport-fit=cover" />
+  <title>Honbako</title>
+  <link rel="icon" type="image/svg+xml" href="/static/favicon.svg?v=20" />
+  <link rel="apple-touch-icon" href="/static/favicon.svg?v=20" />
+  <link rel="stylesheet" href="/static/styles.css?v=21" />
+</head>
+<body>
+  <!-- Toast Container -->
+  <div id="toast-container" class="toast-container"></div>
+
+  <!-- Hover Thumbnail Preview for LRR Table -->
+  <div id="hover-thumb" class="hover-thumb hidden"><img alt="" /></div>
+  <!-- Hover Metadata Tooltip for LRR Tags -->
+  <div id="hover-tags-box" class="hover-tags-box hidden"></div>
+
+  <!-- Login View -->
+  <div id="login-view" class="login-view hidden">
+    <div class="login-card">
+      <div class="login-brand">
+        <img src="/static/favicon.svg?v=18" alt="Honbako" class="brand-logo" />
+        <div>
+          <h1>Honbako</h1>
+          <p>Hitomi 뷰어 · 다운로더 · LANraragi / OPDS 통합</p>
+        </div>
+      </div>
+      <form id="login-form" class="login-form">
+        <div id="setup-notice" class="muted small hidden">최초 실행입니다. 관리자 계정을 생성하세요. (DB에 안전하게 저장되며 .env 없이 동작합니다)</div>
+        <label class="field">
+          <span>아이디</span>
+          <input type="text" id="login-username" autocomplete="username" required placeholder="아이디 입력" />
+        </label>
+        <label class="field">
+          <span>비밀번호</span>
+          <input type="password" id="login-password" autocomplete="current-password" required placeholder="비밀번호 입력" />
+        </label>
+        <div id="login-error" class="form-error hidden"></div>
+        <button type="submit" id="login-submit-btn" class="btn btn-primary btn-block">로그인</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Main App Shell -->
+  <div id="app-shell" class="app-shell hidden">
+    <header class="topbar">
+      <div class="topbar-inner">
+        <a class="brand-btn" id="brand-home-btn" href="/home" title="홈으로">
+          <img src="/static/favicon.svg?v=18" alt="Honbako" class="brand-logo sm" />
+          <span class="brand-title">Honbako</span>
+        </a>
+
+        <nav class="nav-tabs" aria-label="주 메뉴">
+          <a class="nav-tab active" data-tab="home" href="/home">
+            <span class="nav-ico">⌂</span><span>히토미 탐색</span>
+          </a>
+          <a class="nav-tab" data-tab="library" href="/library">
+            <span class="nav-ico">📚</span><span>내 라이브러리</span>
+          </a>
+          <a class="nav-tab" data-tab="downloads" href="/downloads">
+            <span class="nav-ico">⬇</span><span>다운로드 / 이동</span>
+            <span id="nav-dl-badge" class="badge badge-accent hidden">0</span>
+          </a>
+          <a class="nav-tab" data-tab="favorites" href="/favorites">
+            <span class="nav-ico">★</span><span>즐겨찾기</span>
+          </a>
+          <a class="nav-tab" data-tab="history" href="/history">
+            <span class="nav-ico">◷</span><span>기록 / 보관</span>
+          </a>
+          <a class="nav-tab" data-tab="stats" href="/stats">
+            <span class="nav-ico">📊</span><span>통계</span>
+          </a>
+          <a class="nav-tab" data-tab="settings" href="/settings">
+            <span class="nav-ico">⚙</span><span>설정</span>
+          </a>
+        </nav>
+
+        <div class="topbar-actions">
+          <button id="theme-toggle-btn" class="icon-btn" title="라이트/다크 전환">◐</button>
+        </div>
+      </div>
+    </header>
+
+    <main class="main-content">
+      <!-- HOME TAB (HITOMI SEARCHER) -->
+      <section id="tab-home" class="tab-panel active">
+        <div class="search-panel flt-panel">
+          <div class="index-status-strip">
+            <div class="index-status-left">
+              <span id="index-status-dot" class="status-dot"></span>
+              <span id="index-status-text" class="small muted">로컬 인덱스 상태 확인 중...</span>
+            </div>
+            <div class="btn-group">
+              <button id="index-sync-now-btn" class="btn btn-outline btn-xs">지금 갱신</button>
+              <button id="flt-toggle-btn" class="btn btn-outline btn-xs">검색기 접기</button>
+            </div>
+          </div>
+
+          <div id="flt-search-body" class="flt-grid">
+            <div class="flt-left">
+              <!-- Range row -->
+              <div class="flt-row">
+                <label class="flt-label">검색 범위</label>
+                <div class="flt-ctrl range-ctrl">
+                  <div class="dual-range">
+                    <div class="dual-range-track"></div>
+                    <div id="dual-range-fill" class="dual-range-fill"></div>
+                    <input type="range" id="range-min" min="1" max="4500000" value="1" step="1000" />
+                    <input type="range" id="range-max" min="1" max="4500000" value="4500000" step="1000" />
+                  </div>
+                  <div class="range-nums">
+                    <input type="number" id="input-min-id" placeholder="최소" />
+                    <span class="muted">~</span>
+                    <input type="number" id="input-max-id" placeholder="최대" />
+                    <button id="range-reset-btn" class="icon-btn sm" title="전체 범위로 초기화">↺</button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Types row -->
+              <div class="flt-row">
+                <label class="flt-label">타입 (Types)</label>
+                <div class="flt-ctrl type-toggles" id="type-toggles">
+                  <button type="button" class="type-pill" data-type="gamecg">GameCG</button>
+                  <button type="button" class="type-pill active" data-type="manga">Manga</button>
+                  <button type="button" class="type-pill active" data-type="doujinshi">Doujinshi</button>
+                  <button type="button" class="type-pill active" data-type="artistcg">ArtistCG</button>
+                  <button type="button" class="type-pill" data-type="anime">Anime</button>
+                  <button type="button" class="type-pill" data-type="imageset">ImageSet</button>
+                </div>
+              </div>
+
+              <!-- Title -->
+              <div class="flt-row">
+                <label class="flt-label">제목 (Title)</label>
+                <div class="flt-ctrl input-with-btn">
+                  <input type="text" id="flt-title" placeholder="제목 키워드 또는 품번/URL (예: 바닐라, -합본)" />
+                </div>
+              </div>
+
+              <!-- Artist -->
+              <div class="flt-row">
+                <label class="flt-label">작가 (Artists)</label>
+                <div class="flt-ctrl input-with-btn">
+                  <input type="text" id="flt-artist" placeholder="작가명 (쉼표 또는 | 로 여러 명)" />
+                  <button type="button" class="star-btn" data-preset-field="artist" title="작가 프리셋">☆</button>
+                </div>
+              </div>
+
+              <!-- Group -->
+              <div class="flt-row">
+                <label class="flt-label">그룹 (Groups)</label>
+                <div class="flt-ctrl input-with-btn">
+                  <input type="text" id="flt-group" placeholder="서클/그룹명" />
+                  <button type="button" class="star-btn" data-preset-field="group" title="그룹 프리셋">☆</button>
+                </div>
+              </div>
+
+              <!-- Series -->
+              <div class="flt-row">
+                <label class="flt-label">시리즈 (Series)</label>
+                <div class="flt-ctrl input-with-btn">
+                  <input type="text" id="flt-series" placeholder="원작/패러디 (예: blue archive)" />
+                  <button type="button" class="star-btn" data-preset-field="series" title="시리즈 프리셋">☆</button>
+                </div>
+              </div>
+
+              <!-- Character -->
+              <div class="flt-row">
+                <label class="flt-label">캐릭터 (Characters)</label>
+                <div class="flt-ctrl input-with-btn">
+                  <input type="text" id="flt-character" placeholder="캐릭터명" />
+                  <button type="button" class="star-btn" data-preset-field="character" title="캐릭터 프리셋">☆</button>
+                </div>
+              </div>
+
+              <!-- Tags with autocomplete -->
+              <div class="flt-row">
+                <label class="flt-label">태그 (Tags)</label>
+                <div class="flt-ctrl input-with-btn suggest-anchor">
+                  <input type="text" id="flt-tags" placeholder="예: 거유, female:milf, -female:scat, -female:loli" autocomplete="off" />
+                  <button type="button" class="icon-btn sm" id="flt-tags-clear" title="태그 지우기">✕</button>
+                  <button type="button" class="star-btn" data-preset-field="tag" title="태그 프리셋">☆</button>
+                  <div id="suggest-dropdown" class="suggest-dropdown hidden"></div>
+                </div>
+              </div>
+
+              <!-- Language -->
+              <div class="flt-row">
+                <label class="flt-label">언어 (Languages)</label>
+                <div class="flt-ctrl">
+                  <select id="filter-lang" title="언어">
+                    <option value="korean">Korean (한국어)</option>
+                    <option value="all">All (전체)</option>
+                    <option value="japanese">Japanese (일본어)</option>
+                    <option value="english">English (영어)</option>
+                    <option value="chinese">Chinese (중국어)</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <div class="flt-right">
+              <button id="search-submit-btn" class="big-search-btn" title="검색 (Enter)">
+                <span>🔍</span>
+                <small>검색</small>
+              </button>
+              <div class="flt-options-box">
+                <label class="radio-line">
+                  <input type="radio" name="data-source" value="normal" checked />
+                  <span>기본 데이터</span>
+                </label>
+                <label class="radio-line">
+                  <input type="radio" name="data-source" value="forbidden" />
+                  <span>삭제된 데이터</span>
+                </label>
+                <hr class="divider sm" />
+                <label class="check-line"><input type="checkbox" id="opt-preview" checked /><span>미리보기</span></label>
+                <label class="check-line"><input type="checkbox" id="opt-tags" checked /><span>태그</span></label>
+                <label class="check-line"><input type="checkbox" id="opt-translate" checked /><span>번역</span></label>
+                <label class="check-line"><input type="checkbox" id="opt-exclude-webtoon" /><span>웹툰 제외</span></label>
+                <label class="check-line"><input type="checkbox" id="opt-default-exclude" checked /><span>기본 제외 적용</span></label>
+              </div>
+            </div>
+          </div>
+
+          <!-- Quick toolbar under searcher -->
+          <div class="filter-bar">
+            <select id="filter-sort" title="정렬">
+              <option value="date_added">최신 품번순</option>
+              <option value="date_published">업로드 날짜순</option>
+              <option value="oldest">오래된순</option>
+              <option value="popular_today">인기 (오늘)</option>
+              <option value="popular_week">인기 (주간)</option>
+              <option value="popular_month">인기 (월간)</option>
+              <option value="popular_year">인기 (연간)</option>
+              <option value="random">랜덤</option>
+            </select>
+            <select id="filter-owned" title="보유작 필터">
+              <option value="all">보유작 포함</option>
+              <option value="hide">보유작 숨기기</option>
+              <option value="only">보유작만 보기</option>
+            </select>
+            <button id="fav-artists-btn" class="btn btn-tonal btn-sm">★ 즐겨찾기 작가</button>
+            <button id="flt-reset-all-btn" class="btn btn-outline btn-sm">필터 초기화</button>
+            <div class="spacer"></div>
+            <select id="thumb-size-select" title="썸네일 크기">
+              <option value="sm">썸네일 작게</option>
+              <option value="md" selected>썸네일 보통</option>
+              <option value="lg">썸네일 크게</option>
+            </select>
+            <select id="view-cols-select" title="한 줄 배열 수"></select>
+            <button id="view-mode-btn" class="btn btn-outline btn-sm">그리드뷰</button>
+          </div>
+        </div>
+
+        <div class="result-meta-bar">
+          <span id="search-meta">검색 결과 불러오는 중...</span>
+          <div id="pagination-top" class="pagination compact"></div>
+        </div>
+
+        <div id="home-results" class="gallery-list card-mode"></div>
+        <div id="pagination-bottom" class="pagination"></div>
+      </section>
+
+      <!-- LIBRARY TAB (LANraragi-style UI) -->
+      <section id="tab-library" class="tab-panel">
+        <div class="lrr-cat-bar" id="lrr-cat-bar"></div>
+
+        <div class="lrr-search-row">
+          <input type="text" id="lrr-search-input" placeholder="제목, 작가, 시리즈, 언어 또는 태그 검색 (쉼표로 AND, -로 제외)" />
+          <button id="lrr-search-btn" class="btn btn-primary">필터 적용</button>
+          <button id="lrr-reset-btn" class="btn btn-outline">필터 초기화</button>
+          <button id="lrr-cat-manage-btn" class="btn btn-tonal btn-sm">카테고리 수정</button>
+        </div>
+
+        <!-- Continue reading / Random / New carousel strip -->
+        <div id="lrr-continue-box" class="section-card lrr-continue">
+          <div class="lrr-continue-head" id="lrr-continue-toggle">
+            <div class="lrr-carousel-controls">
+              <select id="lrr-carousel-mode" title="목록 전환">
+                <option value="continue">📖 이어서 읽기</option>
+                <option value="random">🎲 랜덤으로 선택됨</option>
+                <option value="new">🆕 새로운 아카이브</option>
+              </select>
+              <button type="button" id="lrr-carousel-refresh" class="icon-btn sm hidden" title="새로고침">↻</button>
+            </div>
+            <span id="lrr-continue-arrow">▼</span>
+          </div>
+          <div id="lrr-continue-wrap" class="continue-carousel-wrap">
+            <button type="button" id="lrr-carousel-prev" class="carousel-nav-btn prev hidden" title="이전" aria-label="이전">‹</button>
+            <div id="lrr-continue-strip" class="continue-strip"></div>
+            <button type="button" id="lrr-carousel-next" class="carousel-nav-btn next hidden" title="다음" aria-label="다음">›</button>
+          </div>
+        </div>
+
+        <div class="lrr-toolbar">
+          <div id="lrr-meta" class="muted small">불러오는 중...</div>
+          <div class="btn-group">
+            <select id="lrr-per-page" title="페이지당 개수">
+              <option value="50">50개씩</option>
+              <option value="100" selected>100개씩</option>
+              <option value="200">200개씩</option>
+            </select>
+            <select id="lrr-view-select" title="보기 모드">
+              <option value="table">테이블 뷰</option>
+              <option value="grid">카드 그리드</option>
+            </select>
+            <select id="lrr-cols-select" title="그리드 열 수" class="hidden">
+              <option value="1">1열</option>
+              <option value="2">2열</option>
+              <option value="3">3열</option>
+              <option value="4">4열</option>
+              <option value="5">5열</option>
+              <option value="6" selected>6열 (기본)</option>
+              <option value="8">8열</option>
+            </select>
+            <button id="lrr-collect-untagged-btn" class="btn btn-tonal btn-sm" title="태그가 없는 아카이브의 태그를 히토미에서 수집합니다">태그 수집</button>
+            <button id="lrr-clear-new-btn" class="btn btn-outline btn-sm" title="모든 아카이브의 NEW 표시를 해제합니다">NEW 전체 해제</button>
+            <button id="lrr-rescan-btn" class="btn btn-outline btn-sm">라이브러리 스캔</button>
+          </div>
+        </div>
+
+        <div id="lrr-pagination-top" class="pagination mb-2"></div>
+        <div id="lrr-results"></div>
+        <div id="lrr-pagination-bottom" class="pagination"></div>
+      </section>
+
+      <!-- DOWNLOADS & STAGING TAB -->
+      <section id="tab-downloads" class="tab-panel">
+        <div class="section-card">
+          <div class="section-header">
+            <div>
+              <h2>스테이징 폴더 (ZIP 이동 대기)</h2>
+              <p class="muted" id="staging-dir-label">/mnt/staging</p>
+            </div>
+            <div class="btn-group">
+              <label class="check-line small" style="margin-right:4px;" title="표지 해시가 중복이어도 라이브러리로 이동 허용">
+                <input type="checkbox" id="staging-allow-hash-dup" checked />
+                <span>해시 중복 이동 허용</span>
+              </label>
+              <button id="staging-refresh-btn" class="btn btn-outline btn-sm">새로고침</button>
+              <button id="staging-select-all-btn" class="btn btn-outline btn-sm">전체 선택</button>
+              <button id="move-selected-btn" class="btn btn-tonal btn-sm">선택 이동</button>
+              <button id="move-all-btn" class="btn btn-primary">라이브러리로 전체 이동</button>
+              <button id="staging-toggle-btn" class="btn btn-outline btn-sm">접기</button>
+            </div>
+          </div>
+          <div id="staging-body">
+            <div id="staging-summary" class="muted small mb-2"></div>
+            <div id="staging-list" class="staging-list"></div>
+          </div>
+        </div>
+
+        <div class="section-card">
+          <div class="section-header">
+            <h2>다운로드 대기열 / 기록</h2>
+            <div class="btn-group">
+              <button id="downloads-retry-all-btn" class="btn btn-tonal btn-sm">전체 재시도</button>
+              <button id="downloads-clear-done-btn" class="btn btn-outline btn-sm">완료 항목 제거</button>
+              <button id="downloads-refresh-btn" class="btn btn-outline btn-sm">새로고침</button>
+            </div>
+          </div>
+          <div id="downloads-list" class="downloads-list"></div>
+        </div>
+
+        <div class="section-card">
+          <div class="section-header">
+            <h2>최근 ZIP 이동 로그</h2>
+            <button id="move-logs-clear-btn" class="btn btn-outline btn-sm">로그 정리</button>
+          </div>
+          <div id="move-logs-list" class="logs-list"></div>
+        </div>
+      </section>
+
+      <!-- FAVORITES TAB -->
+      <section id="tab-favorites" class="tab-panel">
+        <div class="section-card">
+          <div class="section-header">
+            <h2>즐겨찾기 태그 / 작가</h2>
+            <div class="btn-group">
+              <label class="btn btn-tonal btn-sm file-btn">
+                백업 가져오기 (.tachibk / LRR / Pupil)
+                <input type="file" id="pupil-import-input" accept=".json,.tachibk,.gz,.proto,application/json,application/octet-stream" hidden />
+              </label>
+              <button id="pupil-export-btn" class="btn btn-outline btn-sm">백업 내보내기</button>
+            </div>
+          </div>
+          <div class="inline-form mb-2">
+            <input type="text" id="fav-tag-input" placeholder="예: artist:xxx, group:yyy, female:milf" />
+            <button id="fav-tag-add-btn" class="btn btn-primary btn-sm">태그 추가</button>
+          </div>
+          <div id="fav-tags-list" class="chip-row"></div>
+        </div>
+
+        <div class="section-card fav-toolbar-card">
+          <div class="filter-bar" style="margin-top:0;padding-top:0;border-top:none;">
+            <select id="fav-sort-select" title="즐겨찾기 정렬">
+              <option value="latest">최신순 (품번)</option>
+              <option value="oldest">과거순 (품번)</option>
+              <option value="random">랜덤</option>
+              <option value="added">추가한 순</option>
+            </select>
+            <select id="fav-owned-select" title="보유 여부 필터">
+              <option value="all">전체 보기</option>
+              <option value="missing">미보유만 보기</option>
+              <option value="owned">보유중만 보기</option>
+            </select>
+            <button id="fav-random-refresh-btn" class="btn btn-outline btn-sm hidden" title="랜덤 다시 섞기">↻ 다시 섞기</button>
+            <div class="spacer"></div>
+            <button id="fav-dl-missing-btn" class="btn btn-primary btn-sm">미보유 전체 다운로드</button>
+            <button id="fav-clear-all-btn" class="btn btn-danger btn-sm">즐겨찾기 전체 제거</button>
+          </div>
+        </div>
+
+        <div class="result-meta-bar">
+          <span id="favorites-meta"></span>
+          <div id="favorites-pagination-top" class="pagination compact"></div>
+        </div>
+        <div id="favorites-results" class="gallery-list card-mode"></div>
+        <div id="favorites-pagination-bottom" class="pagination"></div>
+      </section>
+
+      <!-- HISTORY / READ LATER TAB -->
+      <section id="tab-history" class="tab-panel">
+        <div class="subtab-bar">
+          <button class="subtab active" data-subtab="read-later">나중에 보기</button>
+          <button class="subtab" data-subtab="recent">열람 기록</button>
+          <div class="spacer"></div>
+          <button id="clear-history-btn" class="btn btn-outline btn-sm hidden">기록 전체 삭제</button>
+        </div>
+        <div class="result-meta-bar">
+          <span id="history-meta"></span>
+          <div id="history-pagination-top" class="pagination compact"></div>
+        </div>
+        <div id="history-results" class="gallery-list card-mode"></div>
+        <div id="history-pagination-bottom" class="pagination"></div>
+      </section>
+
+      <!-- STATS TAB -->
+      <section id="tab-stats" class="tab-panel">
+        <div class="section-card">
+          <div class="section-header">
+            <div>
+              <h2>라이브러리 · 활동 통계</h2>
+              <p class="muted small">항목(작가·패러디·태그)을 클릭하면 내 라이브러리에서 바로 필터링됩니다.</p>
+            </div>
+            <div class="btn-group">
+              <button id="stats-gc-btn" class="btn btn-tonal btn-sm">메모리 정리 (GC)</button>
+              <button id="stats-refresh-btn" class="btn btn-outline btn-sm">새로고침</button>
+            </div>
+          </div>
+          <div id="stats-body" class="muted small">통계 불러오는 중...</div>
+        </div>
+      </section>
+
+      <!-- SETTINGS TAB -->
+      <section id="tab-settings" class="tab-panel">
+        <div class="settings-grid">
+          <!-- Mihon / OPDS Integration -->
+          <div class="section-card">
+            <h2>Mihon (LANraragi API) & OPDS 연동</h2>
+            <div id="lrr-conn-box" class="kv-box muted">불러오는 중...</div>
+            <div class="btn-group mt-2">
+              <button id="lrr-copy-key-btn" class="btn btn-tonal btn-sm">API Key 복사</button>
+              <button id="lrr-regen-key-btn" class="btn btn-outline btn-sm">Key 재발급</button>
+              <button id="lrr-copy-opds-btn" class="btn btn-outline btn-sm">OPDS URL 복사</button>
+            </div>
+            <form id="lrr-set-key-form" class="inline-form mt-2">
+              <input type="text" id="lrr-custom-key-input" placeholder="직접 지정할 API Key (기존 LANraragi 키 등)" autocomplete="off" />
+              <button type="submit" id="lrr-save-key-btn" class="btn btn-primary btn-sm">Key 저장</button>
+            </form>
+            <hr class="divider" />
+            <div class="btn-group">
+              <label class="btn btn-primary btn-sm file-btn">
+                LANraragi backup.json 가져오기
+                <input type="file" id="lrr-import-input" accept=".json,application/json" hidden />
+              </label>
+              <button id="lrr-export-btn" class="btn btn-outline btn-sm">LRR 백업 내보내기</button>
+              <button id="lrr-export-pretty-btn" class="btn btn-outline btn-sm">LRR 백업 내보내기 (Pretty)</button>
+            </div>
+          </div>
+
+          <!-- Local Hitomi Index -->
+          <div class="section-card">
+            <h2>로컬 Hitomi 기본 데이터 인덱스</h2>
+            <div id="set-index-status-box" class="kv-box muted">불러오는 중...</div>
+            <div class="btn-group mt-2">
+              <button id="set-index-sync-btn" class="btn btn-primary btn-sm">증분 갱신 (최신작)</button>
+              <button id="set-index-bootstrap-btn" class="btn btn-outline btn-sm">hitomi_data 전체 재임포트</button>
+            </div>
+          </div>
+
+          <!-- Library Status -->
+          <div class="section-card">
+            <h2>라이브러리 현황 & 중복 검사</h2>
+            <div id="library-status-box" class="kv-box muted">불러오는 중...</div>
+            <div class="btn-group mt-2">
+              <button id="library-rescan-btn" class="btn btn-primary btn-sm">라이브러리 다시 스캔</button>
+              <button id="library-collect-untagged-btn" class="btn btn-tonal btn-sm">태그 없는 아카이브 태그 수집</button>
+              <button id="library-dups-btn" class="btn btn-outline btn-sm">중복 품번 확인</button>
+              <button id="library-hash-scan-btn" class="btn btn-tonal btn-sm">표지 해시 스캔</button>
+              <button id="library-hash-dups-btn" class="btn btn-outline btn-sm">표지 해시 중복 확인</button>
+            </div>
+            <div id="library-hash-status" class="mt-2 small muted"></div>
+            <div id="library-dups-list" class="mt-2"></div>
+            <div id="library-hash-dups-list" class="mt-2"></div>
+          </div>
+
+          <!-- Download & App Preferences -->
+          <div class="section-card">
+            <h2>다운로드 · 검색 · 동기화 설정</h2>
+            <form id="settings-form" class="form-stack" autocomplete="off">
+              <label class="field">
+                <span>기본 언어</span>
+                <select id="set-default-lang">
+                  <option value="korean">korean</option>
+                  <option value="all">all</option>
+                  <option value="japanese">japanese</option>
+                  <option value="english">english</option>
+                  <option value="chinese">chinese</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>기본 제외 태그 (검색기에 자동 적용)</span>
+                <input type="text" id="set-default-exclude" placeholder="예: -male:insect, -female:scat, -female:furry" autocomplete="off" />
+              </label>
+              <label class="field">
+                <span>기본 다운로드 포맷</span>
+                <select id="set-download-format">
+                  <option value="webp">WebP (권장)</option>
+                  <option value="avif">AVIF</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>기본 리더 모드</span>
+                <select id="set-reader-mode">
+                  <option value="webtoon">웹툰 (세로 스크롤)</option>
+                  <option value="single">단면 (좌우 넘김)</option>
+                  <option value="double">양면 (2페이지)</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>웹툰 보기 이동 방식 (터치·키보드 이동)</span>
+                <select id="set-webtoon-scroll">
+                  <option value="smooth">부드러운 스크롤</option>
+                  <option value="instant">즉시 이동 (딱딱 넘김)</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>작품당 병렬 다운로드 수 (1~16)</span>
+                <input type="number" id="set-dl-conc" min="1" max="16" value="6" />
+              </label>
+              <label class="field">
+                <span>ZIP 병렬 압축 스레드 수 (1~16)</span>
+                <input type="number" id="set-zip-workers" min="1" max="16" value="8" />
+              </label>
+              <label class="field">
+                <span>기본 데이터 자동 갱신 주기 (초, 최소 300)</span>
+                <input type="number" id="set-sync-interval" min="300" step="60" value="3600" />
+              </label>
+              <label class="checkbox-field">
+                <input type="checkbox" id="set-auto-sync" />
+                <span>기본 데이터 1시간마다 자동 갱신</span>
+              </label>
+              <label class="checkbox-field">
+                <input type="checkbox" id="set-artist-prefix" />
+                <span>폴더명에 [작가] 접두사 붙이기</span>
+              </label>
+              <label class="checkbox-field">
+                <input type="checkbox" id="set-japanese-title" />
+                <span>일본어 원제 우선 사용</span>
+              </label>
+              <label class="checkbox-field">
+                <input type="checkbox" id="set-skip-dups" />
+                <span>이미 보유한 품번 다운로드/이동 건너뛰기</span>
+              </label>
+              <label class="field">
+                <span>외부 LANraragi URL (선택, 별도 LANraragi 컨테이너 병행 시에만 사용)</span>
+                <input type="text" id="set-lrr-url" name="ext_lrr_endpoint" placeholder="http://lanraragi:3000 (Honbako 단독 사용 시 비워두세요)" autocomplete="off" data-lpignore="true" data-1p-ignore="true" />
+              </label>
+              <label class="field">
+                <span>외부 LANraragi API Key (선택, ZIP 이동 후 외부 서버 자동 스캔용)</span>
+                <input type="text" id="set-lrr-key" name="ext_lrr_token" class="secret-input" placeholder="변경 시에만 입력" autocomplete="off" data-lpignore="true" data-1p-ignore="true" spellcheck="false" />
+              </label>
+              <button type="submit" class="btn btn-primary">설정 저장</button>
+            </form>
+          </div>
+
+          <div class="section-card span-2">
+            <div class="section-header">
+              <div>
+                <h2>광고 이미지 해시 관리 (TARGET_HASHES)</h2>
+                <p class="muted small">이동 시 MD5가 일치하는 광고 이미지는 자동 삭제됩니다.</p>
+              </div>
+              <label class="btn btn-tonal btn-sm file-btn">
+                이미지로 MD5 등록
+                <input type="file" id="ad-hash-upload-input" accept="image/*" hidden />
+              </label>
+            </div>
+            <div class="inline-form mb-2">
+              <input type="text" id="ad-hash-input" placeholder="32자리 MD5 해시" />
+              <input type="text" id="ad-hash-note" placeholder="메모 (선택)" />
+              <button id="ad-hash-add-btn" class="btn btn-primary btn-sm">추가</button>
+            </div>
+            <div id="ad-hashes-list" class="ad-hash-list"></div>
+          </div>
+
+          <div class="section-card">
+            <h2>계정 & 보안</h2>
+            <form id="password-form" class="form-stack">
+              <label class="field">
+                <span>현재 비밀번호</span>
+                <input type="password" id="pw-current" required />
+              </label>
+              <label class="field">
+                <span>새 비밀번호 (4자 이상)</span>
+                <input type="password" id="pw-new" minlength="4" required />
+              </label>
+              <button type="submit" class="btn btn-tonal">비밀번호 변경</button>
+            </form>
+            <hr class="divider" />
+            <div class="row-between">
+              <span class="muted small" id="current-user-label"></span>
+              <button id="logout-btn" class="btn btn-danger btn-sm">로그아웃</button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Gallery Detail Overlay -->
+  <div id="detail-overlay" class="overlay hidden" role="dialog" aria-modal="true">
+    <div class="detail-shell">
+      <div class="detail-topbar">
+        <button id="detail-close-btn" class="btn btn-outline btn-sm">← 닫기</button>
+        <span id="detail-id-label" class="muted"></span>
+        <div class="spacer"></div>
+        <button id="detail-copy-id-btn" class="btn btn-outline btn-sm">품번 복사</button>
+      </div>
+      <div id="detail-body" class="detail-body"></div>
+    </div>
+  </div>
+
+  <!-- Built-in Web Reader -->
+  <div id="reader-overlay" class="reader-overlay hidden" role="dialog" aria-modal="true">
+    <div id="reader-topbar" class="reader-bar reader-topbar">
+      <button id="reader-close-btn" class="icon-btn">←</button>
+      <div class="reader-title-wrap">
+        <div id="reader-title" class="reader-title"></div>
+        <div id="reader-subtitle" class="reader-subtitle"></div>
+      </div>
+      <button id="reader-zones-btn" class="btn btn-outline btn-sm" title="터치 영역 보기">영역</button>
+      <select id="reader-mode-select" class="reader-select" title="보기 모드">
+        <option value="webtoon">웹툰</option>
+        <option value="single">단면</option>
+        <option value="double">양면</option>
+      </select>
+      <button id="reader-download-btn" class="btn btn-primary btn-sm">다운로드</button>
+    </div>
+
+    <div id="reader-canvas" class="reader-canvas"></div>
+    <div id="reader-zone-guide" class="reader-zone-guide hidden" aria-hidden="true">
+      <div class="zone-left"><span>다음</span></div>
+      <div class="zone-center-top"><span>메뉴</span></div>
+      <div class="zone-center-bottom"><span>이전</span></div>
+      <div class="zone-right"><span>다음</span></div>
+    </div>
+
+    <div id="reader-bottombar" class="reader-bar reader-bottombar">
+      <button id="reader-prev-btn" class="icon-btn">◀</button>
+      <input type="range" id="reader-slider" min="1" max="1" value="1" />
+      <span id="reader-page-label" class="reader-page-label">1 / 1</span>
+      <button id="reader-next-btn" class="icon-btn">▶</button>
+    </div>
+  </div>
+
+  <!-- Preset Modal (☆) -->
+  <div id="preset-modal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="preset-modal-title">즐겨찾기 프리셋</h3>
+        <button id="preset-modal-close" class="icon-btn">✕</button>
+      </div>
+      <div id="preset-modal-body" class="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- LRR Archive Edit Modal -->
+  <div id="lrr-edit-modal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>아카이브 메타데이터 수정</h3>
+        <button id="lrr-edit-close" class="icon-btn">✕</button>
+      </div>
+      <div id="lrr-edit-body" class="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- LRR Category Manage Modal -->
+  <div id="lrr-cat-modal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>카테고리 관리</h3>
+        <button id="lrr-cat-close" class="icon-btn">✕</button>
+      </div>
+      <div id="lrr-cat-body" class="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- Staging File Inspector Modal -->
+  <div id="staging-modal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card wide">
+      <div class="modal-header">
+        <h3 id="staging-modal-title">폴더 검사</h3>
+        <button id="staging-modal-close" class="icon-btn">✕</button>
+      </div>
+      <div id="staging-modal-body" class="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- Move Job Progress Modal -->
+  <div id="move-modal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>ZIP 압축 및 라이브러리 이동</h3>
+        <button id="move-modal-close" class="icon-btn">✕</button>
+      </div>
+      <div id="move-modal-body" class="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- Backup Category Picker Modal (.tachibk / LRR) -->
+  <div id="backup-import-modal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="backup-import-title">백업 카테고리 선택</h3>
+        <button id="backup-import-close" class="icon-btn">✕</button>
+      </div>
+      <div id="backup-import-body" class="modal-body"></div>
+    </div>
+  </div>
+
+  <script type="module" src="/static/js/main.js?v=20"></script>
+</body>
+</html>

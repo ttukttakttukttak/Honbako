@@ -1,0 +1,12 @@
+.env
+data/
+.git/
+.github/
+docs/
+honbako
+*.exe
+*.db
+*.db-wal
+*.db-shm
+*.ffs_db
+.DS_Store
