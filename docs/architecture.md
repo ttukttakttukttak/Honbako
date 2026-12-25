@@ -7,24 +7,33 @@ Honbako의 전체 시스템 구성, 프로젝트 파일 역할, 핵심 파이프
 ## 1. 전체 시스템 아키텍처
 
 ```mermaid
+---
+config:
+  flowchart:
+    padding: 20
+    wrappingWidth: 320
+  themeVariables:
+    fontFamily: "'Malgun Gothic', 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif"
+    fontSize: "13px"
+---
 flowchart LR
-    Browser["브라우저 (PC / 모바일)<br/>ES Modules SPA (app/static/js/) + URL 라우터"]
+    Browser["브라우저 (PC / 모바일)<br/>ES Modules SPA<br/>(app/static/js/) + URL 라우터"]
     Mihon["Mihon 앱<br/>(LANraragi 확장 / OPDS)"]
 
     subgraph Docker["honbako 컨테이너 (Go 1.27 / Alpine 3.25 · 8530:8000)"]
-        API["cmd/server + internal/server/*<br/>auth · hitomi · library · opds · downloads · favorites · settings"]
+        API["cmd/server + internal/server/*<br/>auth · hitomi · library · opds<br/>downloads · favorites · settings"]
         Auth["internal/auth<br/>세션 쿠키 · Base64 Bearer · Basic"]
-        Hitomi["internal/hitomi<br/>gg.js · nozomi · B-Tree · 로컬 인덱스 + 1h 자동 동기화"]
-        LRR["internal/lrr<br/>512KB SHA-1 ID · ZIP 스트리밍 · OPDS(PSE) · 백업 파서"]
-        DL["internal/downloader<br/>고루틴 워커 풀 & 32KB 스트리밍 다운로더"]
-        PKG["internal/packager<br/>광고 제거 · 병렬 ZIP 압축 · 원자적 이동"]
+        Hitomi["internal/hitomi<br/>gg.js · nozomi · B-Tree<br/>로컬 인덱스 + 1h 자동 동기화"]
+        LRR["internal/lrr<br/>512KB SHA-1 ID · ZIP 스트리밍<br/>OPDS(PSE) · 백업 파서"]
+        DL["internal/downloader<br/>고루틴 워커 풀 &<br/>32KB 스트리밍 다운로더"]
+        PKG["internal/packager<br/>광고 제거 · 병렬 ZIP 압축<br/>원자적 이동"]
         Lib["internal/library<br/>보유작 {ID} 인덱스"]
-        DB["internal/db + internal/mem<br/>app.db (SQLite WAL) · 유휴 OS 메모리 반환"]
+        DB["internal/db + internal/mem<br/>app.db (SQLite WAL)<br/>유휴 OS 메모리 반환"]
     end
 
-    Data["./data → /app/data<br/>(app.db, hitomi_index.db, thumb_cache, lrr_thumbs)"]
-    HData["(선택) ./hitomi_data → /mnt/hitomi_data (ro)"]
-    LRRThumb["(선택) ./lrr_thumb → /mnt/lrr_thumb (ro)"]
+    Data["./data → /app/data<br/>(app.db, hitomi_index.db,<br/>thumb_cache, lrr_thumbs)"]
+    HData["(선택) ./hitomi_data<br/>→ /mnt/hitomi_data (ro)"]
+    LRRThumb["(선택) ./lrr_thumb<br/>→ /mnt/lrr_thumb (ro)"]
     Staging["./staging → /mnt/staging"]
     Library["./library → /mnt/library"]
 
